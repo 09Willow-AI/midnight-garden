@@ -1,5 +1,7 @@
 # Midnight Garden
 
+[Play the live demo](https://09willow-ai.github.io/midnight-garden/)
+
 A small browser game in which a firefly gathers starlight to bring a sleeping garden back to life. Collect three stars to make a seed, plant eight flowers before time runs out, and avoid the shadows.
 
 ![Midnight Garden gameplay](gameplay.png)
