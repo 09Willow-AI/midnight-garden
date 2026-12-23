@@ -1,0 +1,1189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Midnight Garden</title>
+<style>
+* {
+    box-sizing: border-box;
+}
+
+:root {
+    color-scheme: dark;
+    --gold: #ffe49a;
+    --green: #a8f5c4;
+    --muted: #91a8ad;
+}
+
+body {
+    margin: 0;
+    overflow: hidden;
+    background: #050c16;
+    color: #edf9ef;
+    font-family: Georgia, serif;
+    user-select: none;
+}
+
+canvas {
+    display: block;
+    width: 100vw;
+    height: 100dvh;
+    cursor: crosshair;
+    touch-action: none;
+}
+
+#hud {
+    position: fixed;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 28px;
+    padding: 15px 26px;
+    border: 1px solid #ffffff20;
+    border-radius: 18px;
+    background: #091923dc;
+    backdrop-filter: blur(12px);
+    pointer-events: none;
+    z-index: 2;
+}
+
+.stat {
+    text-align: center;
+    min-width: 60px;
+}
+
+.label {
+    display: block;
+    font: 10px Arial, sans-serif;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 7px;
+}
+
+.value {
+    font-size: 23px;
+    color: var(--gold);
+    white-space: nowrap;
+}
+
+#lives {
+    color: #ff829e;
+}
+
+#flowers {
+    color: var(--green);
+}
+
+#progress {
+    position: fixed;
+    top: 105px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(340px, 75vw);
+    height: 4px;
+    background: #ffffff18;
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+#bar {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #58bca0, #e6f9aa);
+    box-shadow: 0 0 15px #a8f5c4;
+    transition: width .4s;
+}
+
+#hint {
+    position: fixed;
+    bottom: 22px;
+    left: 50%;
+    transform: translateX(-50%);
+    text-align: center;
+    color: #b9d2cc;
+    font: 13px Arial, sans-serif;
+    letter-spacing: 1px;
+    pointer-events: none;
+    width: 95%;
+}
+
+#overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(
+        ellipse at center,
+        #102a2a88,
+        #030710ee
+    );
+    backdrop-filter: blur(5px);
+    padding: 20px;
+}
+
+.panel {
+    max-width: 570px;
+    width: 100%;
+    padding: 42px;
+    text-align: center;
+    background: linear-gradient(150deg, #14282be8, #09121ee8);
+    border: 1px solid #b3f7d42b;
+    border-radius: 28px;
+    box-shadow: 0 0 100px #63c9a014;
+}
+
+.emblem {
+    font-size: 58px;
+    color: var(--gold);
+    text-shadow: 0 0 35px #ffe49a;
+    animation: float 3s ease-in-out infinite;
+}
+
+.eyebrow {
+    font: 10px Arial, sans-serif;
+    letter-spacing: 5px;
+    text-transform: uppercase;
+    color: var(--green);
+    margin-top: 20px;
+}
+
+h1 {
+    font-size: clamp(36px, 6vw, 62px);
+    font-weight: normal;
+    line-height: 1;
+    margin: 18px 0;
+    color: #fff4d5;
+}
+
+p {
+    color: #b7c9c8;
+    font-size: 16px;
+    line-height: 1.7;
+}
+
+.instructions {
+    text-align: left;
+    font: 13px/1.8 Arial, sans-serif;
+    color: #c2d9d2;
+    padding: 18px;
+    background: #ffffff05;
+    border-radius: 14px;
+    margin: 22px 0;
+}
+
+.instructions div {
+    margin: 5px 0;
+}
+
+button {
+    border: 0;
+    border-radius: 50px;
+    background: linear-gradient(120deg, #c7f3b0, #73d6b1);
+    color: #10291f;
+    padding: 16px 38px;
+    font: bold 14px Arial, sans-serif;
+    letter-spacing: 1px;
+    cursor: pointer;
+    transition: transform .2s, box-shadow .2s;
+}
+
+button:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 0 30px #8ce5ae55;
+}
+
+button:active {
+    transform: scale(.97);
+}
+
+.hidden {
+    display: none !important;
+}
+
+#restart {
+    position: fixed;
+    top: 25px;
+    right: 25px;
+    padding: 10px 15px;
+    background: #14282cbb;
+    color: #b9d2cc;
+    border: 1px solid #ffffff20;
+    z-index: 3;
+}
+
+@keyframes float {
+    50% { transform: translateY(-9px); }
+}
+
+@media (max-width: 600px) {
+    #hud {
+        gap: 12px;
+        padding: 12px 15px;
+        top: 12px;
+    }
+
+    .stat { min-width: 48px; }
+    .value { font-size: 18px; }
+    .label { font-size: 9px; }
+    .panel { padding: 24px; }
+    #restart { top: auto; bottom: 55px; right: 12px; }
+    #progress { top: 85px; }
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="game"></canvas>
+
+<div id="hud" class="hidden">
+    <div class="stat">
+        <span class="label">Time</span>
+        <span class="value" id="time">75</span>
+    </div>
+    <div class="stat">
+        <span class="label">Lives</span>
+        <span class="value" id="lives">♥♥♥</span>
+    </div>
+    <div class="stat">
+        <span class="label">Stars</span>
+        <span class="value" id="stars">0/3</span>
+    </div>
+    <div class="stat">
+        <span class="label">Flowers</span>
+        <span class="value" id="flowers">0/8</span>
+    </div>
+</div>
+
+<div id="progress" class="hidden">
+    <div id="bar"></div>
+</div>
+
+<button id="restart" class="hidden">↻ Restart</button>
+
+<div id="hint"></div>
+
+<div id="overlay">
+    <div class="panel">
+        <div class="emblem" id="emblem">✧</div>
+        <div class="eyebrow" id="eyebrow">An adventure under the moon</div>
+        <h1 id="title">Midnight Garden</h1>
+
+        <p id="description">
+            The forest has forgotten how to bloom. You are the last firefly, able to restore its light before the night ends.
+        </p>
+
+        <div class="instructions" id="instructions">
+            <div>✦ Collect 3 stars to make a seed.</div>
+            <div>✿ Click or press Space to plant a flower.</div>
+            <div>☾ Avoid the shadows. You have 3 lives.</div>
+            <div>⌛ Grow 8 flowers in 75 seconds.</div>
+            <div>↔ Move with the mouse or arrow keys.</div>
+        </div>
+
+        <button id="start">Wake the garden</button>
+    </div>
+</div>
+
+<script>
+"use strict";
+
+/*
+    Jardín de medianoche.
+    Juego autónomo, sin recursos ni dependencias externas.
+
+    Decisiones de diseño:
+    - Cada flor consume tres estrellas.
+    - Las estrellas reaparecen al recogerlas.
+    - Las flores se plantan donde está la luciérnaga.
+    - Espacio funciona como alternativa al clic.
+    - Los gráficos y sonidos se generan mediante código.
+    - El juego no ha sido probado en un navegador desde aquí.
+*/
+
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+const $ = id => document.getElementById(id);
+
+const TAU = Math.PI * 2;
+const rand = (min, max) => min + Math.random() * (max - min);
+const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
+const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+let W, H, DPR;
+let state = "menu";
+let player;
+let stars = [];
+let flowers = [];
+let shadows = [];
+let particles = [];
+let scenery = [];
+let trail = [];
+let keys = new Set();
+
+let pointer = { x: 0, y: 0, active: false };
+let lives = 3;
+let energy = 0;
+let timeLeft = 75;
+let elapsed = 0;
+let lastFrame = performance.now();
+let clock = 0;
+let shake = 0;
+let audio = null;
+let flash = 0;
+let messageTimer = 0;
+let message = "";
+
+const flowerColors = [
+    "#f9b6d2",
+    "#c7b5ff",
+    "#ffe29a",
+    "#8fe6d1",
+    "#a9c8ff"
+];
+
+function resize() {
+    W = window.innerWidth;
+    H = window.innerHeight;
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+
+    canvas.width = W * DPR;
+    canvas.height = H * DPR;
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+    scenery = Array.from({ length: 170 }, () => ({
+        x: rand(0, W),
+        y: rand(0, H),
+        r: rand(.4, 2),
+        phase: rand(0, TAU),
+        hue: rand(140, 210)
+    }));
+
+    if (player) {
+        player.x = clamp(player.x, 20, W - 20);
+        player.y = clamp(player.y, 120, H - 30);
+
+        for (const item of [...stars, ...flowers, ...shadows]) {
+            item.x = clamp(item.x, 20, W - 20);
+            item.y = clamp(item.y, 120, H - 30);
+        }
+    }
+}
+
+window.addEventListener("resize", resize);
+resize();
+
+function initAudio() {
+    try {
+        const AudioContext = window.AudioContext ||
+                             window.webkitAudioContext;
+
+        if (!audio && AudioContext) audio = new AudioContext();
+        if (audio?.state === "suspended") audio.resume();
+    } catch (_) {}
+}
+
+function tone(freq, duration = .15, volume = .045, type = "sine", delay = 0) {
+    if (!audio) return;
+
+    const oscillator = audio.createOscillator();
+    const gain = audio.createGain();
+    const t = audio.currentTime + delay;
+
+    oscillator.type = type;
+    oscillator.frequency.setValueAtTime(freq, t);
+
+    gain.gain.setValueAtTime(.001, t);
+    gain.gain.exponentialRampToValueAtTime(volume, t + .025);
+    gain.gain.exponentialRampToValueAtTime(.001, t + duration);
+
+    oscillator.connect(gain);
+    gain.connect(audio.destination);
+
+    oscillator.start(t);
+    oscillator.stop(t + duration + .02);
+}
+
+function chime() {
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+        tone(f, .6, .035, "sine", i * .09);
+    });
+}
+
+function randomPosition(away = 80) {
+    let pos;
+
+    for (let i = 0; i < 60; i++) {
+        pos = {
+            x: rand(30, Math.max(31, W - 30)),
+            y: rand(130, Math.max(131, H - 65))
+        };
+
+        if (!player || distance(pos, player) > away) {
+            return pos;
+        }
+    }
+
+    return pos;
+}
+
+function spawnStar() {
+    stars.push({
+        ...randomPosition(65),
+        phase: rand(0, TAU),
+        rotation: rand(0, TAU)
+    });
+}
+
+function spawnShadow() {
+    const pos = randomPosition(160);
+    const angle = rand(0, TAU);
+
+    shadows.push({
+        ...pos,
+        vx: Math.cos(angle) * 70,
+        vy: Math.sin(angle) * 70,
+        phase: rand(0, TAU),
+        radius: rand(17, 25)
+    });
+}
+
+function burst(x, y, color, count = 20, speed = 110) {
+    for (let i = 0; i < count; i++) {
+        const angle = rand(0, TAU);
+        const velocity = rand(15, speed);
+        const life = rand(.4, 1.2);
+
+        particles.push({
+            x, y,
+            vx: Math.cos(angle) * velocity,
+            vy: Math.sin(angle) * velocity,
+            life,
+            maxLife: life,
+            color,
+            size: rand(1, 3.5)
+        });
+    }
+}
+
+function notify(text, seconds = 2) {
+    message = text;
+    messageTimer = seconds;
+}
+
+function startGame() {
+    initAudio();
+
+    state = "playing";
+    lives = 3;
+    energy = 0;
+    timeLeft = 75;
+    elapsed = 0;
+    shake = 0;
+    flash = 0;
+
+    player = {
+        x: W / 2,
+        y: H / 2,
+        angle: 0,
+        invulnerable: 0
+    };
+
+    stars = [];
+    flowers = [];
+    shadows = [];
+    particles = [];
+    trail = [];
+    keys.clear();
+    pointer.active = false;
+
+    for (let i = 0; i < 7; i++) spawnStar();
+    for (let i = 0; i < 3; i++) spawnShadow();
+
+    $("overlay").classList.add("hidden");
+    $("hud").classList.remove("hidden");
+    $("progress").classList.remove("hidden");
+    $("restart").classList.remove("hidden");
+
+    notify("Find the lost light...", 3);
+    updateHUD();
+    tone(440, .5);
+}
+
+function endGame(won) {
+    state = won ? "won" : "lost";
+    keys.clear();
+
+    $("overlay").classList.remove("hidden");
+    $("restart").classList.add("hidden");
+    $("instructions").classList.add("hidden");
+    $("hint").textContent = "";
+
+    $("emblem").textContent = won ? "✿" : "☾";
+
+    $("eyebrow").textContent = won
+        ? "The light has returned"
+        : "The night falls silent";
+
+    $("title").textContent = won
+        ? "The garden has awakened"
+        : "The light has gone out";
+
+    $("description").textContent = won
+        ? `Eight flowers illuminate the forest. You restored the garden with ${Math.ceil(timeLeft)} seconds and ${lives} lives remaining.`
+        : `You grew ${flowers.length} of 8 flowers. Even the darkest night deserves another chance.`;
+
+    $("start").textContent = "Bloom again";
+
+    if (won) {
+        chime();
+        for (const flower of flowers) {
+            burst(flower.x, flower.y, flower.color, 30, 150);
+        }
+    } else {
+        tone(220, .8, .05);
+        tone(130.81, 1, .04, "sine", .3);
+    }
+}
+
+function updateHUD() {
+    $("time").textContent = Math.ceil(timeLeft) + "s";
+    $("time").style.color = timeLeft <= 15 ? "#ff829e" : "#ffe49a";
+
+    $("lives").textContent =
+        "♥".repeat(lives) + "♡".repeat(3 - lives);
+
+    $("stars").textContent = energy + "/3";
+    $("stars").style.color = energy === 3 ? "#a8f5c4" : "#ffe49a";
+
+    $("flowers").textContent = flowers.length + "/8";
+    $("bar").style.width = (flowers.length / 8 * 100) + "%";
+
+    $("hint").textContent = messageTimer > 0
+        ? message
+        : energy === 3
+            ? "Seed ready - Click or press Space"
+            : "Collect stars - Avoid shadows";
+}
+
+function plantFlower() {
+    if (state !== "playing") return;
+
+    if (energy < 3) {
+        notify(`You need ${3 - energy} more stars.`);
+        tone(180, .12, .02);
+        return;
+    }
+
+    if (flowers.some(f => distance(f, player) < 42)) {
+        notify("Find another spot in the garden.");
+        return;
+    }
+
+    flowers.push({
+        x: player.x,
+        y: player.y,
+        color: flowerColors[
+            Math.floor(Math.random() * flowerColors.length)
+        ],
+        phase: rand(0, TAU),
+        growth: 0,
+        petals: Math.floor(rand(5, 9))
+    });
+
+    energy = 0;
+
+    burst(player.x, player.y, "#d5ffc4", 45, 160);
+    chime();
+
+    notify("A new flower lights up the night.");
+
+    if (flowers.length === 4 || flowers.length === 6) {
+        spawnShadow();
+    }
+
+    updateHUD();
+
+    if (flowers.length >= 8) endGame(true);
+}
+
+window.addEventListener("keydown", e => {
+    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
+        e.preventDefault();
+    }
+
+    keys.add(e.code);
+
+    if (e.code.startsWith("Arrow") ||
+        ["KeyW", "KeyA", "KeyS", "KeyD"].includes(e.code)) {
+        pointer.active = false;
+    }
+
+    if (e.code === "Space" && !e.repeat) {
+        if (state === "playing") plantFlower();
+        else startGame();
+    }
+
+    if (e.code === "Enter" && state !== "playing" && !e.repeat) {
+        startGame();
+    }
+
+    if (e.code === "KeyR" && state === "playing" && !e.repeat) {
+        startGame();
+    }
+});
+
+window.addEventListener("keyup", e => keys.delete(e.code));
+window.addEventListener("blur", () => keys.clear());
+
+canvas.addEventListener("pointermove", e => {
+    pointer.x = e.clientX;
+    pointer.y = e.clientY;
+    pointer.active = true;
+});
+
+canvas.addEventListener("pointerdown", e => {
+    if (e.button !== 0 && e.pointerType === "mouse") return;
+
+    pointer.x = e.clientX;
+    pointer.y = e.clientY;
+    pointer.active = true;
+
+    initAudio();
+
+    if (state === "playing") plantFlower();
+});
+
+$("start").addEventListener("click", startGame);
+$("restart").addEventListener("click", startGame);
+
+function update(dt) {
+    if (state !== "playing") return;
+
+    elapsed += dt;
+    timeLeft = Math.max(0, 75 - elapsed);
+    messageTimer = Math.max(0, messageTimer - dt);
+    player.invulnerable = Math.max(0, player.invulnerable - dt);
+
+    if (timeLeft <= 0) {
+        updateHUD();
+        endGame(false);
+        return;
+    }
+
+    let dx = 0;
+    let dy = 0;
+
+    if (keys.has("ArrowLeft") || keys.has("KeyA")) dx--;
+    if (keys.has("ArrowRight") || keys.has("KeyD")) dx++;
+    if (keys.has("ArrowUp") || keys.has("KeyW")) dy--;
+    if (keys.has("ArrowDown") || keys.has("KeyS")) dy++;
+
+    let speed = 310;
+
+    if (dx || dy) {
+        const length = Math.hypot(dx, dy);
+        dx /= length;
+        dy /= length;
+    } else if (pointer.active) {
+        dx = pointer.x - player.x;
+        dy = pointer.y - player.y;
+
+        const length = Math.hypot(dx, dy);
+
+        if (length > 4) {
+            speed = Math.min(380, length * 7);
+            dx /= length;
+            dy /= length;
+        } else {
+            dx = dy = 0;
+        }
+    }
+
+    if (dx || dy) {
+        player.angle = Math.atan2(dy, dx) + Math.PI / 2;
+
+        trail.push({
+            x: player.x,
+            y: player.y,
+            life: .45
+        });
+    }
+
+    player.x = clamp(player.x + dx * speed * dt, 15, W - 15);
+    player.y = clamp(player.y + dy * speed * dt, 120, H - 30);
+
+    for (let i = stars.length - 1; i >= 0; i--) {
+        const star = stars[i];
+
+        if (energy < 3 && distance(player, star) < 25) {
+            energy++;
+            burst(star.x, star.y, "#ffe49a", 17, 100);
+
+            tone([523.25, 659.25, 783.99][energy - 1], .3);
+
+            stars.splice(i, 1);
+            spawnStar();
+
+            if (energy === 3) {
+                notify("Seed ready. Plant a flower.");
+                tone(1046.5, .4, .03, "sine", .12);
+            }
+        }
+    }
+
+    for (const shadow of shadows) {
+        const angle = Math.atan2(
+            player.y - shadow.y,
+            player.x - shadow.x
+        );
+
+        const shadowSpeed = 62 + elapsed * .65;
+
+        shadow.vx += (
+            Math.cos(angle + Math.sin(clock + shadow.phase) * .9)
+            * shadowSpeed - shadow.vx
+        ) * dt * .9;
+
+        shadow.vy += (
+            Math.sin(angle + Math.sin(clock + shadow.phase) * .9)
+            * shadowSpeed - shadow.vy
+        ) * dt * .9;
+
+        shadow.x += shadow.vx * dt;
+        shadow.y += shadow.vy * dt;
+
+        shadow.x = clamp(shadow.x, 20, W - 20);
+        shadow.y = clamp(shadow.y, 120, H - 25);
+
+        if (
+            distance(player, shadow) < shadow.radius + 10 &&
+            player.invulnerable <= 0
+        ) {
+            lives--;
+            player.invulnerable = 2;
+            shake = 13;
+            flash = .5;
+
+            burst(player.x, player.y, "#ff829e", 35, 180);
+            tone(100, .35, .07, "triangle");
+
+            const knockback = Math.atan2(
+                player.y - shadow.y,
+                player.x - shadow.x
+            );
+
+            player.x = clamp(
+                player.x + Math.cos(knockback) * 65, 15, W - 15
+            );
+
+            player.y = clamp(
+                player.y + Math.sin(knockback) * 65, 120, H - 30
+            );
+
+            notify("A shadow caught you!");
+
+            if (lives <= 0) {
+                updateHUD();
+                endGame(false);
+                return;
+            }
+        }
+    }
+
+    updateHUD();
+}
+
+function glow(x, y, radius, color) {
+    const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius);
+
+    gradient.addColorStop(0, color);
+    gradient.addColorStop(1, "transparent");
+
+    ctx.fillStyle = gradient;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, TAU);
+    ctx.fill();
+}
+
+function circle(x, y, r, color) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, TAU);
+    ctx.fill();
+}
+
+function drawBackground() {
+    const background = ctx.createLinearGradient(0, 0, W * .5, H);
+
+    background.addColorStop(0, "#070d20");
+    background.addColorStop(.5, "#0a1c26");
+    background.addColorStop(1, "#0c2929");
+
+    ctx.fillStyle = background;
+    ctx.fillRect(0, 0, W, H);
+
+    const moonX = W * .83;
+    const moonY = H * .22;
+
+    glow(moonX, moonY, 160, "#b6d9f01a");
+    circle(moonX, moonY, 38, "#c5dce34d");
+    circle(moonX + 15, moonY - 10, 36, "#0a1925");
+
+    for (const s of scenery) {
+        const alpha = .12 + .2 * (
+            Math.sin(clock * .8 + s.phase) + 1
+        );
+
+        circle(
+            s.x + Math.sin(clock * .15 + s.phase) * 8,
+            s.y,
+            s.r,
+            `hsla(${s.hue}, 60%, 75%, ${alpha})`
+        );
+    }
+
+    for (let layer = 0; layer < 3; layer++) {
+        ctx.fillStyle = ["#08191f", "#081c20", "#07171b"][layer];
+        ctx.beginPath();
+        ctx.moveTo(0, H);
+
+        for (let x = 0; x <= W + 20; x += 15) {
+            const y = H - 20 - layer * 17
+                - Math.sin(x * .012 + layer * 2) * 13
+                - Math.sin(x * .028 + layer) * 8;
+
+            ctx.lineTo(x, y);
+        }
+
+        ctx.lineTo(W, H);
+        ctx.closePath();
+        ctx.fill();
+    }
+
+    ctx.lineWidth = 1.5;
+
+    for (let x = 0; x < W; x += 13) {
+        const height = 12 + (Math.sin(x * 7.1) + 1) * 13;
+
+        ctx.strokeStyle = "#173c35";
+        ctx.beginPath();
+        ctx.moveTo(x, H);
+        ctx.quadraticCurveTo(
+            x + Math.sin(clock + x) * 5,
+            H - height * .7,
+            x + 6,
+            H - height
+        );
+        ctx.stroke();
+    }
+}
+
+function drawStar(star) {
+    const pulse = 1 + Math.sin(clock * 3 + star.phase) * .15;
+
+    ctx.save();
+    ctx.translate(star.x, star.y + Math.sin(clock * 2 + star.phase) * 3);
+    ctx.rotate(clock * .35 + star.rotation);
+
+    glow(0, 0, 34, "#ffe49a40");
+
+    ctx.scale(pulse, pulse);
+    ctx.fillStyle = "#fff0b5";
+    ctx.shadowColor = "#ffda77";
+    ctx.shadowBlur = 15;
+
+    ctx.beginPath();
+
+    for (let i = 0; i < 8; i++) {
+        const angle = i * Math.PI / 4;
+        const radius = i % 2 === 0 ? 12 : 3.5;
+        const x = Math.cos(angle) * radius;
+        const y = Math.sin(angle) * radius;
+
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+    }
+
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+}
+
+function drawFlower(flower) {
+    ctx.save();
+    ctx.translate(flower.x, flower.y);
+    ctx.scale(flower.growth, flower.growth);
+
+    glow(0, 0, 65, flower.color + "25");
+
+    ctx.strokeStyle = "#6bb99b";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(0, 22);
+    ctx.quadraticCurveTo(6, 9, 0, 0);
+    ctx.stroke();
+
+    ctx.fillStyle = "#79cba1";
+
+    ctx.beginPath();
+    ctx.ellipse(-6, 13, 8, 3.5, .6, 0, TAU);
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.ellipse(6, 8, 7, 3, -.7, 0, TAU);
+    ctx.fill();
+
+    ctx.save();
+    ctx.rotate(Math.sin(clock * 1.5 + flower.phase) * .1);
+
+    ctx.fillStyle = flower.color;
+    ctx.shadowColor = flower.color;
+    ctx.shadowBlur = 13;
+
+    for (let i = 0; i < flower.petals; i++) {
+        const angle = i / flower.petals * TAU;
+
+        ctx.save();
+        ctx.rotate(angle);
+        ctx.beginPath();
+        ctx.ellipse(0, -11, 5.5, 10, 0, 0, TAU);
+        ctx.fill();
+        ctx.restore();
+    }
+
+    circle(0, 0, 5, "#fff3b4");
+
+    ctx.restore();
+    ctx.restore();
+}
+
+function drawShadow(shadow) {
+    ctx.save();
+    ctx.translate(shadow.x, shadow.y);
+
+    glow(0, 0, shadow.radius * 2.6, "#9666db19");
+
+    const gradient = ctx.createRadialGradient(
+        0, 0, 3, 0, 0, shadow.radius * 1.5
+    );
+
+    gradient.addColorStop(0, "#02030b");
+    gradient.addColorStop(.6, "#0b061b");
+    gradient.addColorStop(1, "#170c2b00");
+
+    ctx.fillStyle = gradient;
+    ctx.beginPath();
+
+    for (let i = 0; i <= 60; i++) {
+        const a = i / 60 * TAU;
+
+        const r = shadow.radius * (
+            1.1 +
+            Math.sin(a * 5 + clock * 3 + shadow.phase) * .17 +
+            Math.cos(a * 3 - clock * 2) * .12
+        );
+
+        const x = Math.cos(a) * r;
+        const y = Math.sin(a) * r;
+
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+    }
+
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.shadowColor = "#c2a0ff";
+    ctx.shadowBlur = 10;
+
+    circle(-6, -3, 2, "#c2a0ff");
+    circle(6, -3, 2, "#c2a0ff");
+
+    ctx.restore();
+}
+
+function drawPlayer() {
+    if (!player) return;
+
+    if (
+        player.invulnerable > 0 &&
+        Math.floor(clock * 12) % 2 === 0
+    ) return;
+
+    ctx.save();
+    ctx.translate(player.x, player.y);
+
+    glow(
+        0, 0,
+        energy === 3 ? 85 : 48,
+        energy === 3 ? "#a6ffad45" : "#ffe49a35"
+    );
+
+    ctx.rotate(player.angle);
+
+    const wing = Math.sin(clock * 38) * .5;
+
+    ctx.fillStyle = "#d6f8ff99";
+
+    ctx.save();
+    ctx.rotate(-.5 - wing);
+    ctx.beginPath();
+    ctx.ellipse(-7, 0, 5, 12, -.4, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    ctx.rotate(.5 + wing);
+    ctx.beginPath();
+    ctx.ellipse(7, 0, 5, 12, .4, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.shadowColor = "#ffe49a";
+    ctx.shadowBlur = 20;
+
+    ctx.fillStyle = energy === 3 ? "#b9ffb4" : "#fff0a2";
+    ctx.beginPath();
+    ctx.ellipse(0, 4, 5, 9, 0, 0, TAU);
+    ctx.fill();
+
+    ctx.shadowBlur = 0;
+    circle(0, -6, 4.5, "#d9b96c");
+
+    ctx.strokeStyle = "#e4c780";
+    ctx.lineWidth = 1;
+
+    ctx.beginPath();
+    ctx.moveTo(-2, -8);
+    ctx.lineTo(-5, -14);
+    ctx.moveTo(2, -8);
+    ctx.lineTo(5, -14);
+    ctx.stroke();
+
+    ctx.restore();
+
+    for (let i = 0; i < energy; i++) {
+        const angle = clock * 2 + i * TAU / 3;
+
+        const x = player.x + Math.cos(angle) * 23;
+        const y = player.y + Math.sin(angle) * 23;
+
+        glow(x, y, 10, "#ffe49a55");
+        circle(x, y, 2.5, "#fff4bd");
+    }
+
+    if (energy === 3) {
+        ctx.strokeStyle = "#c3ffb44d";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(player.x, player.y, 30, 0, TAU);
+        ctx.stroke();
+    }
+}
+
+function updateEffects(dt) {
+    shake = Math.max(0, shake - dt * 40);
+    flash = Math.max(0, flash - dt * 2);
+
+    for (const flower of flowers) {
+        flower.growth = Math.min(1, flower.growth + dt * 2);
+    }
+
+    for (let i = trail.length - 1; i >= 0; i--) {
+        trail[i].life -= dt;
+        if (trail[i].life <= 0) trail.splice(i, 1);
+    }
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+
+        p.life -= dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vx *= Math.pow(.4, dt);
+        p.vy *= Math.pow(.4, dt);
+
+        if (p.life <= 0) particles.splice(i, 1);
+    }
+}
+
+function draw() {
+    ctx.clearRect(0, 0, W, H);
+    drawBackground();
+
+    ctx.save();
+
+    if (shake > 0) {
+        ctx.translate(rand(-shake, shake), rand(-shake, shake));
+    }
+
+    for (const flower of flowers) drawFlower(flower);
+
+    for (const t of trail) {
+        ctx.globalAlpha = t.life / .45 * .35;
+        circle(t.x, t.y, 2.5 * t.life / .45, "#ffe49a");
+    }
+
+    ctx.globalAlpha = 1;
+
+    for (const star of stars) drawStar(star);
+    for (const shadow of shadows) drawShadow(shadow);
+
+    if (state !== "menu") drawPlayer();
+
+    for (const p of particles) {
+        ctx.globalAlpha = p.life / p.maxLife;
+        circle(p.x, p.y, p.size, p.color);
+    }
+
+    ctx.globalAlpha = 1;
+    ctx.restore();
+
+    if (flash > 0) {
+        ctx.fillStyle = `rgba(255, 70, 100, ${flash * .22})`;
+        ctx.fillRect(0, 0, W, H);
+    }
+
+    const vignette = ctx.createRadialGradient(
+        W / 2, H / 2, Math.min(W, H) * .25,
+        W / 2, H / 2, Math.max(W, H) * .75
+    );
+
+    vignette.addColorStop(0, "transparent");
+    vignette.addColorStop(1, "#02050b99");
+
+    ctx.fillStyle = vignette;
+    ctx.fillRect(0, 0, W, H);
+}
+
+function loop(now) {
+    const realDt = Math.max(0, (now - lastFrame) / 1000);
+    const dt = Math.min(realDt, .05);
+
+    lastFrame = now;
+    clock += dt;
+
+    // El cronómetro conserva el tiempo real aunque baje el FPS.
+    if (state === "playing") {
+        elapsed += realDt - dt;
+    }
+
+    update(dt);
+    updateEffects(dt);
+    draw();
+
+    requestAnimationFrame(loop);
+}
+
+requestAnimationFrame(loop);
+</script>
+
+</body>
+</html>
